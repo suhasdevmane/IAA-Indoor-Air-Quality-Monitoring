@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IAA — Owner Admin Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <!-- Leaflet for maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body>
+
+<!-- ═══════════ Sidebar ═══════════ -->
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+        <span class="material-icons-round brand-icon">sensors</span>
+        <span class="brand-text">IAA Admin</span>
+    </div>
+    <nav class="sidebar-nav">
+        <a class="nav-item active" data-page="dashboard">
+            <span class="material-icons-round">dashboard</span>
+            <span>Dashboard</span>
+        </a>
+        <a class="nav-item" data-page="devices">
+            <span class="material-icons-round">devices</span>
+            <span>Devices</span>
+        </a>
+        <a class="nav-item" data-page="map">
+            <span class="material-icons-round">map</span>
+            <span>Device Map</span>
+        </a>
+        <a class="nav-item" data-page="analytics">
+            <span class="material-icons-round">analytics</span>
+            <span>Analytics</span>
+        </a>
+        <a class="nav-item" data-page="rankings">
+            <span class="material-icons-round">leaderboard</span>
+            <span>Rankings</span>
+        </a>
+        <a class="nav-item" data-page="alerts">
+            <span class="material-icons-round">notifications</span>
+            <span>Alerts</span>
+            <span class="nav-badge" id="navAlertBadge" style="display:none">0</span>
+        </a>
+        <a class="nav-item" data-page="reports">
+            <span class="material-icons-round">summarize</span>
+            <span>Reports</span>
+        </a>
+    </nav>
+    <div class="sidebar-footer">
+        <small>IAA Platform v1.0</small>
+    </div>
+</aside>
+
+<!-- ═══════════ Mobile Top Bar ═══════════ -->
+<header class="topbar" id="topbar">
+    <button class="menu-toggle" id="menuToggle">
+        <span class="material-icons-round">menu</span>
+    </button>
+    <h1 class="topbar-title" id="topbarTitle">Dashboard</h1>
+    <div class="topbar-right">
+        <span class="material-icons-round">account_circle</span>
+    </div>
+</header>
+
+<!-- ═══════════ Main Content ═══════════ -->
+<main class="main-content" id="mainContent">
+
+    <!-- ── DASHBOARD PAGE ── -->
+    <section class="page" id="pageDashboard">
+        <div class="page-header">
+            <h2>Fleet Overview</h2>
+            <span class="refresh-time" id="dashRefreshTime">--</span>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-icon blue"><span class="material-icons-round">devices</span></div>
+                <div class="kpi-body">
+                    <div class="kpi-value" id="kpiTotal">0</div>
+                    <div class="kpi-label">Total Devices</div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-icon green"><span class="material-icons-round">wifi</span></div>
+                <div class="kpi-body">
+                    <div class="kpi-value" id="kpiOnline">0</div>
+                    <div class="kpi-label">Online Now</div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-icon red"><span class="material-icons-round">wifi_off</span></div>
+                <div class="kpi-body">
+                    <div class="kpi-value" id="kpiOffline">0</div>
+                    <div class="kpi-label">Offline</div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-icon orange"><span class="material-icons-round">warning</span></div>
+                <div class="kpi-body">
+                    <div class="kpi-value" id="kpiAlerts">0</div>
+                    <div class="kpi-label">Unread Alerts</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Risk Distribution -->
+        <div class="cards-row">
+            <div class="card flex-1">
+                <h3>Risk Distribution</h3>
+                <div class="chart-wrap-sm"><canvas id="chartRiskDist"></canvas></div>
+            </div>
+            <div class="card flex-1">
+                <h3>Device Status</h3>
+                <div class="chart-wrap-sm"><canvas id="chartDeviceStatus"></canvas></div>
+            </div>
+        </div>
+
+        <!-- Recent Alerts -->
+        <div class="card">
+            <div class="card-header"><h3>Recent Alerts</h3><a class="link" data-page="alerts">View All →</a></div>
+            <div class="recent-alerts-list" id="recentAlertsList"></div>
+        </div>
+    </section>
+
+    <!-- ── DEVICES PAGE ── -->
+    <section class="page hidden" id="pageDevices">
+        <div class="page-header">
+            <h2>All Devices</h2>
+            <div class="devices-toolbar">
+                <div class="search-box">
+                    <span class="material-icons-round">search</span>
+                    <input type="text" id="deviceSearch" placeholder="Search devices…">
+                </div>
+                <select id="deviceStatusFilter" class="select-input">
+                    <option value="all">All Status</option>
+                    <option value="online">Online</option>
+                    <option value="offline">Offline</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+                <select id="deviceRiskFilter" class="select-input">
+                    <option value="all">All Risk</option>
+                    <option value="LOW">Low</option>
+                    <option value="MODERATE">Moderate</option>
+                    <option value="HIGH">High</option>
+                    <option value="CRITICAL">Critical</option>
+                </select>
+                <select id="deviceSortBy" class="select-input">
+                    <option value="registered_at">Newest Registered</option>
+                    <option value="status">Status</option>
+                    <option value="last_seen_at">Latest Seen</option>
+                    <option value="home_name">Home Name</option>
+                    <option value="device_id">Device ID</option>
+                    <option value="location">Location</option>
+                    <option value="risk">Risk</option>
+                    <option value="actions">Actions</option>
+                </select>
+                <select id="deviceSortDir" class="select-input">
+                    <option value="desc">Desc</option>
+                    <option value="asc">Asc</option>
+                </select>
+                <select id="devicePageSize" class="select-input">
+                    <option value="10">10 / page</option>
+                    <option value="25" selected>25 / page</option>
+                    <option value="50">50 / page</option>
+                </select>
+                <button class="btn btn-outline btn-sm" id="devicesResetFilters">Reset</button>
+                <button class="btn btn-outline btn-sm" id="devicesExportCsv">Export CSV</button>
+            </div>
+        </div>
+        <div class="table-meta" id="devicesSummary">Showing 0 of 0 devices</div>
+        <div class="table-container">
+            <table class="data-table" id="devicesTable">
+                <thead>
+                    <tr>
+                        <th class="sortable" data-sort="status">Status</th>
+                        <th class="sortable" data-sort="device_id">Device ID</th>
+                        <th class="sortable" data-sort="home_name">Home Name</th>
+                        <th class="sortable" data-sort="location">Location</th>
+                        <th class="sortable" data-sort="risk">Risk</th>
+                        <th class="sortable" data-sort="last_seen_at">Last Seen</th>
+                        <th class="sortable" data-sort="actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="devicesTableBody"></tbody>
+            </table>
+        </div>
+        <div class="table-pagination" id="devicesPagination">
+            <button class="btn btn-outline btn-sm" id="devicesPrev">Previous</button>
+            <span id="devicesPageInfo">Page 1 of 1</span>
+            <button class="btn btn-outline btn-sm" id="devicesNext">Next</button>
+        </div>
+
+        <!-- Device Detail Modal -->
+        <div class="modal-overlay hidden" id="deviceModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <h3 id="modalTitle">Device Detail</h3>
+                    <button class="modal-close" id="modalClose"><span class="material-icons-round">close</span></button>
+                </div>
+                <div class="modal-body" id="modalBody"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── MAP PAGE ── -->
+    <section class="page hidden" id="pageMap">
+        <div class="page-header"><h2>Device Map</h2></div>
+        <div class="map-container" id="mapContainer"></div>
+        <div class="map-legend">
+            <span class="legend-item"><span class="legend-dot green"></span> Online — Low</span>
+            <span class="legend-item"><span class="legend-dot orange"></span> Moderate</span>
+            <span class="legend-item"><span class="legend-dot red"></span> High/Critical</span>
+            <span class="legend-item"><span class="legend-dot grey"></span> Offline</span>
+        </div>
+    </section>
+
+    <!-- ── ANALYTICS PAGE ── -->
+    <section class="page hidden" id="pageAnalytics">
+        <div class="page-header">
+            <h2>Analytics</h2>
+            <div class="analytics-toolbar">
+                <select id="analyticsDevice" class="select-input">
+                    <option value="all">All Devices</option>
+                </select>
+                <select id="analyticsHours" class="select-input">
+                    <option value="24">Last 24h</option>
+                    <option value="48" selected>Last 48h</option>
+                    <option value="72">Last 72h</option>
+                    <option value="168">Last 7d</option>
+                    <option value="336">Last 14d</option>
+                </select>
+                <label class="toggle-label">
+                    <input type="checkbox" id="analyticsAutoAlerts" checked> Auto alerts
+                </label>
+                <button class="btn btn-primary btn-sm" id="btnRunAdvancedAnalytics">
+                    <span class="material-icons-round" style="font-size:16px">psychology</span> Run AI Analytics
+                </button>
+            </div>
+        </div>
+        <div class="cards-row">
+            <div class="card flex-1"><h3>Temperature Comparison</h3><div class="chart-wrap"><canvas id="chartAnalyticsTemp"></canvas></div></div>
+            <div class="card flex-1"><h3>Humidity Comparison</h3><div class="chart-wrap"><canvas id="chartAnalyticsHum"></canvas></div></div>
+        </div>
+        <div class="cards-row">
+            <div class="card flex-1"><h3>CO₂ Comparison</h3><div class="chart-wrap"><canvas id="chartAnalyticsCO2"></canvas></div></div>
+            <div class="card flex-1"><h3>Risk Score Trend</h3><div class="chart-wrap"><canvas id="chartAnalyticsRisk"></canvas></div></div>
+        </div>
+        <div class="cards-row">
+            <div class="card flex-1"><h3>Anomaly Index by Device</h3><div class="chart-wrap"><canvas id="chartAnalyticsAnomaly"></canvas></div></div>
+            <div class="card flex-1">
+                <h3>Model Insights</h3>
+                <div class="analytics-kpis" id="analyticsKpis"></div>
+                <div class="analytics-recommendations" id="analyticsRecommendations"></div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header"><h3>Top Anomalies</h3><small id="analyticsGeneratedAt">--</small></div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Home</th>
+                            <th>Device ID</th>
+                            <th>Anomaly Index</th>
+                            <th>Anomaly Level</th>
+                            <th>Risk</th>
+                        </tr>
+                    </thead>
+                    <tbody id="analyticsAnomaliesBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── RANKINGS PAGE ── -->
+    <section class="page hidden" id="pageRankings">
+        <div class="page-header">
+            <h2>Home Rankings</h2>
+            <div class="ranking-period-btns">
+                <button class="btn btn-sm active" data-rperiod="DAILY">Daily</button>
+                <button class="btn btn-sm" data-rperiod="WEEKLY">Weekly</button>
+                <button class="btn btn-sm" data-rperiod="MONTHLY">Monthly</button>
+            </div>
+        </div>
+        <div class="table-container">
+            <table class="data-table" id="rankingsTable">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Home</th>
+                        <th>Overall Score</th>
+                        <th>Air Quality</th>
+                        <th>Humidity</th>
+                        <th>Ventilation</th>
+                        <th>Temperature</th>
+                    </tr>
+                </thead>
+                <tbody id="rankingsTableBody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ── ALERTS PAGE ── -->
+    <section class="page hidden" id="pageAlerts">
+        <div class="page-header">
+            <h2>All Platform Alerts</h2>
+            <label class="toggle-label">
+                <input type="checkbox" id="alertsUnreadOnly"> Unread only
+            </label>
+        </div>
+        <div class="card" id="manualNotifyCard">
+            <h3>Send Manual Notification</h3>
+            <div class="manual-notify-grid">
+                <select id="notifyTarget" class="select-input">
+                    <option value="all">All Active Devices</option>
+                </select>
+                <select id="notifySeverity" class="select-input">
+                    <option value="INFO">Info</option>
+                    <option value="WARNING">Warning</option>
+                    <option value="ALERT" selected>Alert</option>
+                    <option value="CRITICAL">Critical</option>
+                </select>
+                <input id="notifyTitle" class="select-input" placeholder="Notification title" maxlength="256">
+                <textarea id="notifyMessage" class="select-input" rows="3" placeholder="Notification message"></textarea>
+                <div style="display:flex;justify-content:flex-end;gap:8px;grid-column:1/-1;">
+                    <button class="btn btn-primary" id="btnSendManualNotify">
+                        <span class="material-icons-round" style="font-size:16px">send</span> Send Notification
+                    </button>
+                </div>
+                <div id="manualNotifyStatus" style="grid-column:1/-1;font-size:.86rem;color:var(--txt-secondary)"></div>
+            </div>
+        </div>
+        <div class="alerts-full-list" id="alertsFullList"></div>
+    </section>
+
+    <!-- ── REPORTS PAGE ── -->
+    <section class="page hidden" id="pageReports">
+        <div class="page-header"><h2>Generate Reports</h2></div>
+        <div class="card report-config">
+            <div class="report-fields">
+                <div class="field">
+                    <label>Device</label>
+                    <select id="reportDevice" class="select-input">
+                        <option value="">All Devices</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Period (days)</label>
+                    <input type="number" id="reportDays" value="7" min="1" max="90" class="select-input" style="width:100px">
+                </div>
+                <button class="btn btn-primary" id="btnGenerateReport">
+                    <span class="material-icons-round">download</span> Generate Report
+                </button>
+            </div>
+        </div>
+        <div class="card hidden" id="reportResults">
+            <div class="report-header">
+                <h3>Report Results</h3>
+                <button class="btn btn-outline btn-sm" id="btnExportCSV">
+                    <span class="material-icons-round" style="font-size:16px">download</span> Export CSV
+                </button>
+            </div>
+            <div id="reportContent"></div>
+        </div>
+    </section>
+
+</main>
+
+<script src="js/admin.js"></script>
+</body>
+</html>

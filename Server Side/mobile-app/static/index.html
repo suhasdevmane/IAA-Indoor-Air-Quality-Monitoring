@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IAA Air Quality — My Home</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body>
+
+<!-- ═══════════ Bottom Tab Navigation ═══════════ -->
+<nav class="tab-bar" id="tabBar">
+    <button class="tab active" data-view="home">
+        <span class="material-icons-round">home</span>
+        <span class="tab-label">Home</span>
+    </button>
+    <button class="tab" data-view="data">
+        <span class="material-icons-round">show_chart</span>
+        <span class="tab-label">Data</span>
+    </button>
+    <button class="tab" data-view="risk">
+        <span class="material-icons-round">warning_amber</span>
+        <span class="tab-label">Risk</span>
+    </button>
+    <button class="tab" data-view="alerts">
+        <span class="material-icons-round">notifications</span>
+        <span class="tab-label">Alerts</span>
+        <span class="badge" id="alertBadge" style="display:none">0</span>
+    </button>
+    <button class="tab" data-view="ranking">
+        <span class="material-icons-round">leaderboard</span>
+        <span class="tab-label">Ranking</span>
+    </button>
+    <button class="tab" data-view="settings">
+        <span class="material-icons-round">settings</span>
+        <span class="tab-label">Settings</span>
+    </button>
+</nav>
+
+<!-- ═══════════ Views ═══════════ -->
+<main class="app-container">
+
+    <!-- ── REGISTER / ONBOARDING VIEW ── -->
+    <section class="view" id="viewRegister">
+        <div class="onboarding">
+            <div class="onboard-icon">
+                <span class="material-icons-round" style="font-size:80px;color:var(--primary)">sensors</span>
+            </div>
+            <h1>Welcome to IAA</h1>
+            <p class="subtitle">Indoor Air Quality Monitoring</p>
+            <p class="desc">Register your Raspberry Pi sensor device to start monitoring your home's air quality, mould risk, and receive real-time alerts.</p>
+
+            <form id="registerForm" class="register-form">
+                <div class="field">
+                    <label for="regDeviceId">Device Serial ID</label>
+                    <input type="text" id="regDeviceId" placeholder="e.g. 00000000db5b17e8" required maxlength="32" pattern="[a-fA-F0-9]+">
+                    <span class="hint">16-character hex serial from your Raspberry Pi</span>
+                </div>
+                <div class="field">
+                    <label for="regHomeName">Home Name</label>
+                    <input type="text" id="regHomeName" placeholder="e.g. My Cardiff Flat" required maxlength="128">
+                </div>
+                <div class="field">
+                    <label for="regEmail">Email (optional)</label>
+                    <input type="email" id="regEmail" placeholder="you@example.com">
+                </div>
+                <div class="field">
+                    <label for="regLocation">Location Description</label>
+                    <input type="text" id="regLocation" placeholder="e.g. Living room, Cardiff">
+                </div>
+                <div class="field location-field">
+                    <label>GPS Location</label>
+                    <div class="gps-row">
+                        <input type="number" id="regLat" placeholder="Latitude" step="any">
+                        <input type="number" id="regLng" placeholder="Longitude" step="any">
+                        <button type="button" id="btnGetLocation" class="btn btn-icon" title="Use my location">
+                            <span class="material-icons-round">my_location</span>
+                        </button>
+                    </div>
+                    <span class="hint" id="gpsStatus">Tap the icon to auto-detect location</span>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Register Device</button>
+                <div id="registerError" class="error-msg" style="display:none"></div>
+                <div id="registerSuccess" class="success-msg" style="display:none"></div>
+            </form>
+
+            <div class="divider"><span>or</span></div>
+
+            <div class="existing-device">
+                <p>Already registered? Enter your Device ID to connect:</p>
+                <div class="connect-row">
+                    <input type="text" id="connectDeviceId" placeholder="Device Serial ID" maxlength="32">
+                    <button id="btnConnect" class="btn btn-outline">Connect</button>
+                </div>
+                <div id="connectError" class="error-msg" style="display:none"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── HOME / DASHBOARD VIEW ── -->
+    <section class="view hidden" id="viewHome">
+        <header class="view-header">
+            <h2 id="homeName">My Home</h2>
+            <span class="status-chip" id="statusChip">
+                <span class="dot"></span> <span id="statusText">Connecting…</span>
+            </span>
+        </header>
+
+        <!-- Live stats cards -->
+        <div class="live-grid">
+            <div class="metric-card temp">
+                <span class="material-icons-round">thermostat</span>
+                <div class="metric-value" id="liveTemp">--</div>
+                <div class="metric-unit">°C</div>
+                <div class="metric-label">Temperature</div>
+            </div>
+            <div class="metric-card humidity">
+                <span class="material-icons-round">water_drop</span>
+                <div class="metric-value" id="liveRH">--</div>
+                <div class="metric-unit">%</div>
+                <div class="metric-label">Humidity</div>
+            </div>
+            <div class="metric-card co2">
+                <span class="material-icons-round">air</span>
+                <div class="metric-value" id="liveCO2">--</div>
+                <div class="metric-unit">ppm</div>
+                <div class="metric-label">CO₂</div>
+            </div>
+            <div class="metric-card pm">
+                <span class="material-icons-round">blur_on</span>
+                <div class="metric-value" id="livePM25">--</div>
+                <div class="metric-unit">μg/m³</div>
+                <div class="metric-label">PM2.5</div>
+            </div>
+        </div>
+
+        <!-- Mini risk card -->
+        <div class="risk-mini-card" id="riskMiniCard">
+            <div class="risk-mini-left">
+                <span class="material-icons-round">shield</span>
+                <div>
+                    <div class="risk-mini-label">Mould Risk</div>
+                    <div class="risk-mini-level" id="riskMiniLevel">--</div>
+                </div>
+            </div>
+            <div class="risk-mini-score" id="riskMiniScore">--</div>
+        </div>
+
+        <!-- Quick chart -->
+        <div class="card">
+            <div class="chart-header-row">
+                <h3>Sensor Trends</h3>
+                <div class="home-range-picker">
+                    <button class="btn btn-sm active" data-hrange="day">24h</button>
+                    <button class="btn btn-sm" data-hrange="week">1W</button>
+                    <button class="btn btn-sm" data-hrange="month">1M</button>
+                    <button class="btn btn-sm" data-hrange="year">1Y</button>
+                </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chart24h"></canvas></div>
+        </div>
+
+        <!-- Last reading received -->
+        <div class="card last-reading-card" id="lastReadingCard">
+            <div class="last-reading-header">
+                <span class="material-icons-round">sensors</span>
+                <div>
+                    <h3>Last Reading Received</h3>
+                    <div class="last-reading-time" id="lastReadingTime">--</div>
+                </div>
+                <span class="last-reading-status" id="lastReadingStatus"></span>
+            </div>
+            <div class="last-reading-grid">
+                <div class="lr-item"><span class="lr-label">Temperature</span><span class="lr-val" id="lrTemp">--</span><span class="lr-unit">°C</span></div>
+                <div class="lr-item"><span class="lr-label">Humidity</span><span class="lr-val" id="lrHum">--</span><span class="lr-unit">%</span></div>
+                <div class="lr-item"><span class="lr-label">CO₂</span><span class="lr-val" id="lrCO2">--</span><span class="lr-unit">ppm</span></div>
+                <div class="lr-item"><span class="lr-label">PM1</span><span class="lr-val" id="lrPM1">--</span><span class="lr-unit">μg/m³</span></div>
+                <div class="lr-item"><span class="lr-label">PM2.5</span><span class="lr-val" id="lrPM25">--</span><span class="lr-unit">μg/m³</span></div>
+                <div class="lr-item"><span class="lr-label">PM10</span><span class="lr-val" id="lrPM10">--</span><span class="lr-unit">μg/m³</span></div>
+            </div>
+            <div class="last-reading-device" id="lastReadingDevice">Device: --</div>
+        </div>
+    </section>
+
+    <!-- ── DATA / CHARTS VIEW ── -->
+    <section class="view hidden" id="viewData">
+        <header class="view-header"><h2>Sensor Data</h2></header>
+        <div class="range-picker">
+            <button class="btn btn-sm active" data-range="day">24h</button>
+            <button class="btn btn-sm" data-range="week">7d</button>
+            <button class="btn btn-sm" data-range="month">30d</button>
+        </div>
+        <div class="card"><h3>Temperature &amp; Humidity</h3><div class="chart-wrap"><canvas id="chartTempHum"></canvas></div></div>
+        <div class="card"><h3>CO₂ Level</h3><div class="chart-wrap"><canvas id="chartCO2"></canvas></div></div>
+        <div class="card"><h3>Particulate Matter</h3><div class="chart-wrap"><canvas id="chartPM"></canvas></div></div>
+    </section>
+
+    <!-- ── RISK VIEW ── -->
+    <section class="view hidden" id="viewRisk">
+        <header class="view-header"><h2>Mould &amp; Damp Risk</h2></header>
+        <div class="risk-full-card">
+            <div class="gauge-container">
+                <canvas id="riskGauge" width="240" height="140"></canvas>
+                <div class="gauge-score" id="riskScoreText">--</div>
+                <div class="gauge-level" id="riskLevelText">Loading…</div>
+            </div>
+            <div class="risk-bars" id="riskBars"></div>
+            <div class="risk-recs" id="riskRecs"></div>
+            <button class="btn btn-primary btn-block" id="btnRunAssessment">Run New Assessment</button>
+        </div>
+        <div class="card">
+            <h3>Assessment History</h3>
+            <div class="history-list" id="riskHistory"></div>
+        </div>
+    </section>
+
+    <!-- ── ALERTS VIEW ── -->
+    <section class="view hidden" id="viewAlerts">
+        <header class="view-header"><h2>Notifications</h2></header>
+        <div class="alerts-list" id="alertsList">
+            <div class="empty-state">
+                <span class="material-icons-round">notifications_none</span>
+                <p>No notifications yet</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── RANKING VIEW ── -->
+    <section class="view hidden" id="viewRanking">
+        <header class="view-header"><h2>Your Ranking</h2></header>
+
+        <!-- User's rank card -->
+        <div class="rank-hero-card" id="rankHeroCard">
+            <div class="rank-position-ring">
+                <span class="rank-pos-num" id="rankPosition">--</span>
+            </div>
+            <div class="rank-hero-info">
+                <div class="rank-hero-label">out of <span id="rankTotal">--</span> homes</div>
+                <div class="rank-hero-score">Score: <strong id="rankScore">--</strong>/100</div>
+            </div>
+        </div>
+
+        <!-- Component scores -->
+        <div class="card">
+            <h3>Your Environment Scores</h3>
+            <div class="rank-components" id="rankComponents"></div>
+        </div>
+
+        <!-- Leaderboard -->
+        <div class="card">
+            <h3>Leaderboard</h3>
+            <div class="leaderboard-list" id="leaderboardList">
+                <div class="empty-state">
+                    <span class="material-icons-round">leaderboard</span>
+                    <p>Rankings are computed daily</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── SETTINGS VIEW ── -->
+    <section class="view hidden" id="viewSettings">
+        <header class="view-header"><h2>Settings</h2></header>
+        <div class="settings-section">
+            <h3>Device Info</h3>
+            <form id="settingsForm" class="settings-form">
+                <div class="field">
+                    <label for="settingsDeviceId">Device ID</label>
+                    <input type="text" id="settingsDeviceId" maxlength="32" pattern="[a-fA-F0-9]+" required>
+                </div>
+                <div class="field">
+                    <label for="settingsHomeName">Home Name</label>
+                    <input type="text" id="settingsHomeName" maxlength="128" required>
+                </div>
+                <div class="field">
+                    <label for="settingsLocation">Location Description</label>
+                    <input type="text" id="settingsLocation" maxlength="256">
+                </div>
+                <div class="field location-field">
+                    <label>GPS Location</label>
+                    <div class="gps-row">
+                        <input type="number" id="settingsLat" placeholder="Latitude" step="any">
+                        <input type="number" id="settingsLng" placeholder="Longitude" step="any">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Save Device Settings</button>
+                <div id="settingsError" class="error-msg" style="display:none"></div>
+                <div id="settingsSuccess" class="success-msg" style="display:none"></div>
+            </form>
+            <div class="info-row"><span class="info-label">Registered</span><span class="info-value" id="settingsRegistered">--</span></div>
+            <div class="info-row"><span class="info-label">Status</span><span class="info-value" id="settingsStatus">--</span></div>
+        </div>
+        <div class="settings-section">
+            <h3>Server Connection</h3>
+            <div class="info-row"><span class="info-label">Server</span><span class="info-value" id="settingsServer">--</span></div>
+            <div class="info-row"><span class="info-label">MQTT</span><span class="info-value">Port 1883</span></div>
+        </div>
+        <button class="btn btn-outline btn-block" id="btnDisconnect">Disconnect Device</button>
+    </section>
+
+</main>
+
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,261 @@
+# Raspberry Pi Setup Guide — [Pi_PM_CO2_data.py](file:///c:/Personal/IAA%20Project%20Mar2026/Pi_PM_Gas_data/Sensing%20layer/Pi_PM_CO2_data.py)
+
+After a fresh Raspberry Pi OS install, follow these steps **on the Raspberry Pi** (via SSH or terminal) to get data collection working again.
+
+---
+
+## Step 1: Enable I2C and UART Interfaces
+
+The SCD4x CO2 sensor uses **I2C** and the PMS5003 PM sensor uses **UART serial**. Both must be enabled.
+
+```bash
+# Enable I2C
+sudo raspi-config nonint do_i2c 0
+
+# Enable UART hardware serial
+sudo raspi-config nonint set_config_var enable_uart 1 /boot/config.txt
+
+# Disable serial login shell (keeps UART free for the sensor)
+sudo raspi-config nonint do_serial 1
+```
+
+> [!IMPORTANT]
+> **Reboot after this step:**
+> ```bash
+> sudo reboot
+> ```
+
+After reboot, verify interfaces are enabled:
+
+```bash
+# Check I2C — should list /dev/i2c-1
+ls /dev/i2c*
+
+# Check UART — should list /dev/ttyAMA0 (or /dev/ttyS0)
+ls /dev/ttyAMA0 /dev/ttyS0
+```
+
+---
+
+## Step 2: Install Python Packages
+
+Your script imports these libraries: [serial](file:///c:/Personal/IAA%20Project%20Mar2026/Pi_PM_Gas_data/Sensing%20layer/Pi_PM_CO2_data.py#36-42) (pyserial), `requests`, `sensirion_i2c_driver`, `sensirion_i2c_scd`.
+
+```bash
+# Make sure pip is available
+sudo apt update
+sudo apt install -y python3-pip
+
+# Install all required Python libraries
+pip3 install pyserial requests sensirion-i2c-driver sensirion-i2c-scd
+```
+
+> [!NOTE]
+> On newer Raspberry Pi OS (Bookworm+), pip may refuse to install system-wide. If you get an `externally-managed-environment` error, use:
+> ```bash
+> pip3 install --break-system-packages pyserial requests sensirion-i2c-driver sensirion-i2c-scd
+> ```
+> Or create a virtual environment (see alternative below).
+
+### Alternative: Using a Virtual Environment (Bookworm OS)
+
+```bash
+sudo apt install -y python3-venv
+python3 -m venv ~/sensor_env
+source ~/sensor_env/bin/activate
+pip install pyserial requests sensirion-i2c-driver sensirion-i2c-scd
+```
+
+If using a venv, you'll need to adjust the crontab/systemd to activate it first (shown in Step 4).
+
+---
+
+## Step 3: Copy the Script and Create Output Folder
+
+```bash
+# Create the output folder
+mkdir -p /home/pi/output
+
+# Copy your script to the Pi home directory (do this via SCP, USB, etc.)
+# The script should be at: /home/pi/Pi_PM_CO2_data.py
+```
+
+Transfer the file [Pi_PM_CO2_data.py](file:///c:/Personal/IAA%20Project%20Mar2026/Pi_PM_Gas_data/Sensing%20layer/Pi_PM_CO2_data.py) from `Sensing layer/` to `/home/pi/` on the Pi using one of:
+- **SCP from your PC:** `scp "Sensing layer\Pi_PM_CO2_data.py" pi@<PI_IP>:/home/pi/`
+- **USB drive:** Copy the file to a USB stick, plug into Pi, and copy
+- **If it's already there**, skip this step
+
+---
+
+## Step 4: Set Up Auto-Start on Boot
+
+Choose **one** of these methods:
+
+### Option A: Crontab (Simple)
+
+```bash
+crontab -e
+```
+
+Add this line at the bottom:
+
+**Without virtual environment:**
+```
+@reboot /usr/bin/python3 /home/pi/Pi_PM_CO2_data.py >> /home/pi/output/sensor_log.txt 2>&1 &
+```
+
+**With virtual environment:**
+```
+@reboot /home/pi/sensor_env/bin/python /home/pi/Pi_PM_CO2_data.py >> /home/pi/output/sensor_log.txt 2>&1 &
+```
+
+### Option B: systemd Service (Recommended — auto-restarts on crash)
+
+```bash
+sudo nano /etc/systemd/system/sensor.service
+```
+
+Paste this content (**without venv**):
+```ini
+[Unit]
+Description=Pi PM CO2 Sensor Data Collection
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /home/pi/Pi_PM_CO2_data.py
+WorkingDirectory=/home/pi
+StandardOutput=append:/home/pi/output/sensor_log.txt
+StandardError=append:/home/pi/output/sensor_log.txt
+Restart=always
+RestartSec=10
+User=pi
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Or **with venv**, change the `ExecStart` line to:
+```ini
+ExecStart=/home/pi/sensor_env/bin/python /home/pi/Pi_PM_CO2_data.py
+```
+
+Enable and start:
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable sensor.service
+sudo systemctl start sensor.service
+```
+
+---
+
+## Step 5: Verify It's Working
+
+### 5a. Run manually first (recommended for initial test)
+
+```bash
+# Run the script directly (Ctrl+C to stop)
+python3 /home/pi/Pi_PM_CO2_data.py
+```
+
+> [!NOTE]
+> The script has a **30-second startup delay** (`time.sleep(30)` on line 136), then waits another **30 seconds** (`DATA_COLLECTION_INTERVAL = 30` on line 23) before the first reading. So **wait ~60 seconds** to see the first output line printed.
+
+You should see output like:
+```
+data correct
+date_time;2026-03-18 19:15:00,data;2,2,2,650,22.1,45.3
+OLD server: OK
+NEW server: OK
+```
+
+### 5b. Check if CSV files are being created
+
+```bash
+ls -la /home/pi/output/
+```
+
+You should see a file like:
+```
+20260318-Output_00000000db5b17e8.csv
+```
+
+View recent data:
+```bash
+tail -5 /home/pi/output/$(date +%Y%m%d)-Output_*.csv
+```
+
+### 5c. Check if the service is running (if using systemd)
+
+```bash
+sudo systemctl status sensor.service
+```
+
+You should see `active (running)`. If it failed, check the log:
+```bash
+cat /home/pi/output/sensor_log.txt
+```
+
+### 5d. Check if data is being sent to servers
+
+Look at the console output (or `sensor_log.txt`). You should see:
+- `OLD server: OK` — data sent to Cardiff Uni server
+- `NEW server: OK` — data sent to IAA FastAPI server
+- `OLD server: Http timeout` or `NEW server: Http timeout` — server unreachable (data saved to `send_this.csv` instead)
+
+```bash
+# Check the offline buffer
+cat /home/pi/output/send_this.csv | wc -l
+```
+
+---
+
+## Quick Reference — Complete Setup in One Go
+
+If you want to run everything sequentially after a fresh OS install:
+
+```bash
+# 1. Enable hardware interfaces
+sudo raspi-config nonint do_i2c 0
+sudo raspi-config nonint set_config_var enable_uart 1 /boot/config.txt
+sudo raspi-config nonint do_serial 1
+sudo reboot
+
+# --- After reboot: ---
+
+# 2. Install dependencies
+sudo apt update
+sudo apt install -y python3-pip
+pip3 install --break-system-packages pyserial requests sensirion-i2c-driver sensirion-i2c-scd
+
+# 3. Prepare folders
+mkdir -p /home/pi/output
+
+# 4. Test manually (Ctrl+C to stop after seeing data)
+python3 /home/pi/Pi_PM_CO2_data.py
+
+# 5. Set up auto-start
+crontab -e
+# Add: @reboot /usr/bin/python3 /home/pi/Pi_PM_CO2_data.py >> /home/pi/output/sensor_log.txt 2>&1 &
+
+# 6. Reboot and verify
+sudo reboot
+# After boot, wait ~60 seconds, then:
+ls /home/pi/output/
+tail -5 /home/pi/output/$(date +%Y%m%d)-Output_*.csv
+```
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| `ModuleNotFoundError: No module named 'serial'` | `pip3 install pyserial` |
+| `ModuleNotFoundError: No module named 'sensirion_i2c_driver'` | `pip3 install sensirion-i2c-driver` |
+| `ModuleNotFoundError: No module named 'sensirion_i2c_scd'` | `pip3 install sensirion-i2c-scd` |
+| `FileNotFoundError: /dev/i2c-1` | I2C not enabled — run `sudo raspi-config nonint do_i2c 0` and reboot |
+| `Permission denied: /dev/ttyAMA0` | Add user to dialout group: `sudo usermod -aG dialout pi` and reboot |
+| `PM read failed on /dev/ttyAMA0` and `/dev/ttyS0` | UART not enabled, or PMS5003 not wired correctly. Check wiring + `enable_uart` |
+| `externally-managed-environment` pip error | Use `--break-system-packages` flag or a venv (see Step 2) |
+| Script runs but no CSV created after 60s | Check `sensor_log.txt` for errors. The PM sensor may not be responding (wiring issue) |
+| `OLD server: Http timeout` every time | Normal if the Cardiff server is down. Data is still saved locally to CSV |

@@ -1,0 +1,2 @@
+Error on line 50 in C:\Personal\IAA Project Mar2026\IAA-Indoor-Air-Quality-Monitoring\Server Side\windows-app\installer.iss: Parameter "Flags" includes an unknown flag.
+Compile aborted.

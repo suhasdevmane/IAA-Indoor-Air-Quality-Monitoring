@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IAA — Indoor Air Quality Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Chart.js for graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- date adapter for time axis -->
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body>
+    <header>
+        <div class="header-inner">
+            <h1>IAA Indoor Air Quality</h1>
+            <div class="home-selector">
+                <label for="deviceSelect">Home:</label>
+                <select id="deviceSelect"></select>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- ── Risk Overview Card ────────────────────── -->
+        <section class="card risk-card" id="riskCard">
+            <h2>Mould &amp; Damp Risk</h2>
+            <div class="risk-gauge">
+                <div class="risk-score" id="riskScore">--</div>
+                <div class="risk-label" id="riskLevel">Loading…</div>
+            </div>
+            <div class="risk-breakdown" id="riskBreakdown"></div>
+            <div class="recommendations" id="recommendations"></div>
+            <button id="btnRefreshRisk" class="btn">Run Assessment (24h)</button>
+        </section>
+
+        <!-- ── Live Readings ──────────────────────────── -->
+        <section class="card">
+            <h2>Latest Readings</h2>
+            <div class="stats-grid" id="liveStats">
+                <div class="stat"><span class="stat-label">PM2.5</span><span class="stat-value" id="livePM25">--</span><span class="stat-unit">ug/m³</span></div>
+                <div class="stat"><span class="stat-label">PM10</span><span class="stat-value" id="livePM10">--</span><span class="stat-unit">ug/m³</span></div>
+                <div class="stat"><span class="stat-label">CO₂</span><span class="stat-value" id="liveCO2">--</span><span class="stat-unit">ppm</span></div>
+                <div class="stat"><span class="stat-label">Temp</span><span class="stat-value" id="liveTemp">--</span><span class="stat-unit">°C</span></div>
+                <div class="stat"><span class="stat-label">Humidity</span><span class="stat-value" id="liveRH">--</span><span class="stat-unit">%</span></div>
+                <div class="stat"><span class="stat-label">Dew Point</span><span class="stat-value" id="liveDew">--</span><span class="stat-unit">°C</span></div>
+            </div>
+        </section>
+
+        <!-- ── Charts ─────────────────────────────────── -->
+        <section class="card">
+            <h2>Sensor Trends</h2>
+            <div class="chart-controls">
+                <button class="btn btn-sm active" data-range="day">Day</button>
+                <button class="btn btn-sm" data-range="week">Week</button>
+                <button class="btn btn-sm" data-range="month">Month</button>
+            </div>
+            <div class="chart-grid">
+                <div class="chart-container"><canvas id="chartTemp"></canvas></div>
+                <div class="chart-container"><canvas id="chartHumidity"></canvas></div>
+                <div class="chart-container"><canvas id="chartCO2"></canvas></div>
+                <div class="chart-container"><canvas id="chartPM"></canvas></div>
+            </div>
+        </section>
+
+        <!-- ── Mould Risk History ─────────────────────── -->
+        <section class="card">
+            <h2>Mould Risk History</h2>
+            <div class="chart-container wide"><canvas id="chartMouldRisk"></canvas></div>
+        </section>
+
+        <!-- ── Rankings ───────────────────────────────── -->
+        <section class="card">
+            <h2>Home Rankings</h2>
+            <div class="ranking-controls">
+                <button class="btn btn-sm active" data-period="DAILY">Daily</button>
+                <button class="btn btn-sm" data-period="WEEKLY">Weekly</button>
+                <button class="btn btn-sm" data-period="MONTHLY">Monthly</button>
+            </div>
+            <table class="ranking-table" id="rankingTable">
+                <thead>
+                    <tr>
+                        <th>Rank</th><th>Home</th><th>Score</th>
+                        <th>Air Quality</th><th>Humidity</th><th>Ventilation</th><th>Temperature</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <!-- ── Notifications ──────────────────────────── -->
+        <section class="card">
+            <h2>Notifications &amp; Alerts</h2>
+            <div class="notification-list" id="notificationList"></div>
+        </section>
+    </main>
+
+    <footer>
+        <p>IAA Indoor Air Quality Monitoring — UK Mould &amp; Damp Standards</p>
+    </footer>
+
+    <script src="js/app.js"></script>
+</body>
+</html>

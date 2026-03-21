@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand -->
+    <color name="primary">#2563EB</color>
+    <color name="primary_dark">#1D4ED8</color>
+    <color name="primary_light">#DBEAFE</color>
+    <color name="accent">#6366F1</color>
+
+    <!-- Semantic -->
+    <color name="success">#16A34A</color>
+    <color name="success_light">#DCFCE7</color>
+    <color name="warning">#EA580C</color>
+    <color name="warning_light">#FFEDD5</color>
+    <color name="danger">#DC2626</color>
+    <color name="danger_light">#FEE2E2</color>
+
+    <!-- Surfaces -->
+    <color name="background">#F0F2F5</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="border">#E5E7EB</color>
+
+    <!-- Text -->
+    <color name="text_primary">#111827</color>
+    <color name="text_secondary">#6B7280</color>
+    <color name="text_tertiary">#9CA3AF</color>
+
+    <!-- Status indicators -->
+    <color name="status_connected">#16A34A</color>
+    <color name="status_connecting">#FBBF24</color>
+    <color name="status_error">#DC2626</color>
+
+    <!-- Launcher icon -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>

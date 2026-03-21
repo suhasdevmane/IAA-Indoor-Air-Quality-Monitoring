@@ -1,0 +1,96 @@
+services:
+  # ── MQTT Broker ──────────────────────────────────────────
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: iaa-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"   # MQTT
+      - "9001:9001"   # WebSocket (for web dashboard)
+    volumes:
+      - "./Server Side/mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf"
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+    networks:
+      - iaa-network
+
+  # ── MySQL Database ───────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: iaa-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - "./Server Side/mysql/init:/docker-entrypoint-initdb.d"
+    networks:
+      - iaa-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── FastAPI Backend ──────────────────────────────────────
+  backend:
+    build:
+      context: "./Server Side/backend"
+      dockerfile: Dockerfile
+    container_name: iaa-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    networks:
+      - iaa-network
+
+  # ── Mobile / User Web App ──────────────────────────────
+  mobile-app:
+    build:
+      context: "./Server Side/mobile-app"
+      dockerfile: Dockerfile
+    container_name: iaa-mobile-app
+    restart: unless-stopped
+    ports:
+      - "3001:80"
+    depends_on:
+      - backend
+    networks:
+      - iaa-network
+
+  # ── Owner Admin Frontend ────────────────────────────────
+  owner-frontend:
+    build:
+      context: "./Server Side/owner-frontend"
+      dockerfile: Dockerfile
+    container_name: iaa-owner-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - iaa-network
+
+volumes:
+  mysql_data:
+    external: true
+    name: serverside_mysql_data
+  mosquitto_data:
+  mosquitto_log:
+
+networks:
+  iaa-network:
+    driver: bridge
