@@ -44,7 +44,7 @@ SEND_TO_REMOTE = True       # Send to remote domain server
 
 # Server URLs
 URL_LOCAL  = "http://localhost:8000"
-URL_REMOTE = "https://www.talk2futurebuildings.systems"
+URL_REMOTE = "http://129.212.163.87:8000"
 # ===========================================================================
 
 # ── Realistic sensor value ranges (UK indoor winter) ────────

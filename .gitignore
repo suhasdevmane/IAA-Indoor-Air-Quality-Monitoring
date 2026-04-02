@@ -1,5 +1,12 @@
 Project_Submission_Checklist.md
 
+# Environment files — never commit real credentials
+.env
+**/.env
+
+# Deployment guide (contains server IP and credentials reference)
+DEPLOY_DIGITALOCEAN.md
+
 # Local-only submission/build artifacts
 windows-app/IAA-v3.1.0.exe
 windows-app/output/IAA-v3.1.0.exe
@@ -7,3 +14,6 @@ windows-app/dist/
 windows-app/build/
 windows-app/runtime/
 windows-app/data/mysql/
+ENV SETUP DIGIOCEAN.png
+
+deploy.txt

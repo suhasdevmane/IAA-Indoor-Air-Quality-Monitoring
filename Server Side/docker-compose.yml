@@ -100,6 +100,8 @@ services:
     restart: unless-stopped
     environment:
       BACKEND_URL: http://backend:8000
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-iaa-admin-2026}
     ports:
       - "3000:80"
     depends_on:
