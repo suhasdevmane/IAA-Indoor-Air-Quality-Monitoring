@@ -63,6 +63,8 @@ services:
       dockerfile: Dockerfile
     container_name: iaa-mobile-app
     restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:8000
     ports:
       - "3001:80"
     depends_on:
@@ -77,6 +79,8 @@ services:
       dockerfile: Dockerfile
     container_name: iaa-owner-frontend
     restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:8000
     ports:
       - "3000:80"
     depends_on:

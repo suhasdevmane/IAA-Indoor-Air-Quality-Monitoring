@@ -12,6 +12,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from app.database import engine
+from app.models import Base
 from app.mqtt_client import start_mqtt, stop_mqtt
 from app.scheduler import aggregate_hourly, aggregate_daily, run_all_assessments, compute_rankings
 from app.routers import devices, readings, analysis, notifications, owner
@@ -25,6 +27,11 @@ scheduler = AsyncIOScheduler()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup / shutdown lifecycle."""
+    # Create all ORM tables (idempotent — safe if tables already exist)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    logger.info("Database schema verified / created")
+
     # Start MQTT subscriber
     start_mqtt()
     logger.info("MQTT subscriber started")

@@ -1,5 +1,6 @@
 """MQTT client — subscribes to sensor topics and persists readings to per-device tables."""
 
+import asyncio
 import json
 import logging
 from datetime import datetime
@@ -15,6 +16,7 @@ from app.device_tables import get_readings_table, ensure_device_table
 logger = logging.getLogger("mqtt_client")
 
 _client: mqtt.Client | None = None
+_loop: asyncio.AbstractEventLoop | None = None
 
 
 def _on_connect(client, userdata, flags, rc, properties=None):
@@ -38,8 +40,6 @@ def _on_message(client, userdata, msg):
             "co2": 1172, "temperature": 23.5, "humidity": 36.0
         }
     """
-    import asyncio
-
     try:
         payload = json.loads(msg.payload.decode())
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -51,7 +51,8 @@ def _on_message(client, userdata, msg):
         logger.warning("Missing device_id in MQTT payload")
         return
 
-    asyncio.get_event_loop().run_until_complete(_persist_reading(payload))
+    if _loop:
+        asyncio.run_coroutine_threadsafe(_persist_reading(payload), _loop)
 
 
 async def _persist_reading(payload: dict):
@@ -103,7 +104,8 @@ async def _persist_reading(payload: dict):
 
 def start_mqtt():
     """Create and connect the MQTT client (called once at app startup)."""
-    global _client
+    global _client, _loop
+    _loop = asyncio.get_event_loop()
     # Support both paho-mqtt 1.x and 2.x
     if hasattr(mqtt, 'CallbackAPIVersion'):
         # paho-mqtt 2.x

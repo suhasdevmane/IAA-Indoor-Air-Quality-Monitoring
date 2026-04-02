@@ -21,6 +21,7 @@ services:
     image: mysql:8.0
     container_name: iaa-mysql
     restart: unless-stopped
+    command: --innodb-buffer-pool-size=128M --innodb-log-buffer-size=16M
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
@@ -65,8 +66,26 @@ services:
       dockerfile: Dockerfile
     container_name: iaa-mobile-app
     restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:8000
     ports:
       - "3001:80"
+    depends_on:
+      - backend
+    networks:
+      - iaa-network
+
+  # ── Web Dashboard ──────────────────────────────────────
+  web-dashboard:
+    build:
+      context: ./web-dashboard
+      dockerfile: Dockerfile
+    container_name: iaa-web-dashboard
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "3002:80"
     depends_on:
       - backend
     networks:
@@ -79,6 +98,8 @@ services:
       dockerfile: Dockerfile
     container_name: iaa-owner-frontend
     restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:8000
     ports:
       - "3000:80"
     depends_on:

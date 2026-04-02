@@ -1,11 +1,18 @@
 """Application configuration — reads from environment / .env file."""
 
+from typing import Optional
+
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     # MySQL
-    DATABASE_URL: str = "mysql+aiomysql://iaa_app:changeme_app_2026@mysql:3306/iaa_sensor_db"
+    DATABASE_URL: Optional[str] = None
+    MYSQLHOST: Optional[str] = None
+    MYSQLPORT: Optional[int] = None
+    MYSQLUSER: Optional[str] = None
+    MYSQLPASSWORD: Optional[str] = None
+    MYSQLDATABASE: Optional[str] = None
 
     # MQTT
     MQTT_BROKER_HOST: str = "mosquitto"
@@ -25,6 +32,17 @@ class Settings(BaseSettings):
     CO2_CRITICAL: float = 2000.0
     TEMP_LOW_WARNING: float = 16.0
     TEMP_LOW_CRITICAL: float = 12.0
+
+    def model_post_init(self, __context: object) -> None:
+        if self.DATABASE_URL:
+            return
+
+        host = self.MYSQLHOST or "mysql"
+        port = self.MYSQLPORT or 3306
+        user = self.MYSQLUSER or "iaa_app"
+        password = self.MYSQLPASSWORD or "changeme_app_2026"
+        database = self.MYSQLDATABASE or "iaa_sensor_db"
+        self.DATABASE_URL = f"mysql+aiomysql://{user}:{password}@{host}:{port}/{database}"
 
     class Config:
         env_file = ".env"
